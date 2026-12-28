@@ -1,0 +1,139 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  role      String   @default("INVESTIGATOR") // INVESTIGATOR, AUDITOR, ADMIN
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Project {
+  id                 String           @id @default(uuid())
+  projectCode        String           @unique
+  name               String
+  description        String
+  district           String
+  state              String           @default("Uttar Pradesh")
+  workType font      String           // Education, Healthcare, Water, Roads, Sanitation, Community Infrastructure
+  sanctionedAmount   Float
+  estimatedCost      Float
+  actualExpenditure  Float
+  physicalProgress   Float            // 0 - 100%
+  financialProgress  Float            // 0 - 100%
+  startDate          DateTime
+  expectedCompletion DateTime
+  actualCompletion   DateTime?
+  status             String           @default("IN_PROGRESS") // NOT_STARTED, IN_PROGRESS, COMPLETED, DELAYED, HALTED
+  latitude           Float
+  longitude          Float
+  contractorId       String
+  contractor         Contractor       @relation(fields: [contractorId], references: [id])
+  payments           Payment[]
+  progressUpdates    ProgressUpdate[]
+  anomalies          Anomaly[]
+  riskScore          RiskScore?
+  investigation      Investigation?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+}
+
+model Contractor {
+  id                String    @id @default(uuid())
+  name              String
+  registrationId    String    @unique
+  contactPerson     String
+  phone             String
+  district          String
+  totalProjects     Int       @default(0)
+  totalValue        Float     @default(0)
+  completedProjects Int       @default(0)
+  delayedProjects   Int       @default(0)
+  projects          Project[]
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Payment {
+  id        String   @id @default(uuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  amount    Float
+  date      DateTime
+  milestone String
+  status    String   @default("RELEASED")
+}
+
+model ProgressUpdate {
+  id                String   @id @default(uuid())
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id])
+  physicalProgress  Float
+  financialProgress Float
+  date              DateTime
+  remarks           String?
+}
+
+model Anomaly {
+  id          String   @id @default(uuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  type        String   // COST_ANOMALY, PROGRESS_MISMATCH, CONTRACTOR_PATTERN, TIMELINE_DELAY, PAYMENT_CONCENTRATION, GEO_CLUSTER, DUPLICATE_MATCH
+  severity    String   // CRITICAL, HIGH, MEDIUM, LOW
+  score       Float
+  description String
+  evidence    String
+  detectedAt  DateTime @default(now())
+}
+
+model RiskScore {
+  id            String   @id @default(uuid())
+  projectId     String   @unique
+  project       Project  @relation(fields: [projectId], references: [id])
+  score         Float    // 0 - 100
+  level         String   // LOW, MEDIUM, HIGH, CRITICAL
+  factorsJson   String   // JSON string of factor contributions
+  calculatedAt  DateTime @default(now())
+}
+
+model Investigation {
+  id          String   @id @default(uuid())
+  projectId   String   @unique
+  project     Project  @relation(fields: [projectId], references: [id])
+  status      String   @default("NOT_REVIEWED") // NOT_REVIEWED, UNDER_REVIEW, VERIFIED, ESCALATED, CLEARED
+  assignedTo  String?
+  notes       String?
+  checklist   String?  // JSON array string of completed checklist items
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Alert {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  severity  String   // CRITICAL, HIGH, MEDIUM, LOW
+  projectId String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model District {
+  id             String @id @default(uuid())
+  name           String @unique
+  state          String @default("Uttar Pradesh")
+  totalProjects  Int    @default(0)
+  totalFunds     Float  @default(0)
+  flaggedCount   Int    @default(0)
+  avgRiskScore   Float  @default(0)
+  latitude       Float
+  longitude      Float
+}
